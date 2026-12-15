@@ -1,15 +1,15 @@
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const podcastController = require('../controllers/podcastController');
-const cekApiKey = require('../middlewares/cekApiKey');
+const podcastController = require("../controllers/podcastController");
+const { requireAuth, requireAdmin } = require("../middlewares/requireAuth");
 
 // Baca data: terbuka
-router.get('/', podcastController.getAll);
-router.get('/:id', podcastController.getById);
+router.get("/", podcastController.getAll);
+router.get("/:id", podcastController.getById);
 
-// Ubah data: wajib API key
-router.post('/', cekApiKey, podcastController.create);
-router.put('/:id', cekApiKey, podcastController.update);
-router.delete('/:id', cekApiKey, podcastController.remove);
+// Penulisan data memerlukan login; penghapusan khusus admin.
+router.post("/", requireAuth, podcastController.create);
+router.put("/:id", requireAuth, podcastController.update);
+router.delete("/:id", requireAuth, requireAdmin, podcastController.remove);
 
 module.exports = router;

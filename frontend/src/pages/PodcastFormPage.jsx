@@ -1,6 +1,6 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { createPodcast } from '../api/client.js'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { createPodcast, getPodcastById, updatePodcast } from '../api/client.js'
 import { validatePodcast } from '../utils/validation.js'
 
 const INITIAL_FORM = {
@@ -14,10 +14,38 @@ const INITIAL_FORM = {
 
 export default function PodcastFormPage() {
   const navigate = useNavigate()
+  const { id } = useParams()
+  const editing = Boolean(id)
   const [form, setForm] = useState(INITIAL_FORM)
   const [errors, setErrors] = useState({})
   const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [loadingExisting, setLoadingExisting] = useState(editing)
+
+  useEffect(() => {
+    if (!id) return undefined
+    let active = true
+    getPodcastById(id)
+      .then((podcast) => {
+        if (!active) return
+        setForm({
+          judul: podcast.judul || '',
+          host: podcast.host || '',
+          kategori: podcast.kategori?.nama || '',
+          jumlahEpisode: podcast.jumlahEpisode ?? '',
+          bahasa: podcast.bahasa || 'Indonesia',
+          hostDetail: {
+            bio: podcast.hostDetail?.bio || '',
+            akunMediaSosial: podcast.hostDetail?.akunMediaSosial || '',
+          },
+        })
+      })
+      .catch((requestError) => {
+        if (active) setMessage(requestError.message)
+      })
+      .finally(() => { if (active) setLoadingExisting(false) })
+    return () => { active = false }
+  }, [id])
 
   function updateField(field, value) {
     setForm((current) => ({ ...current, [field]: value }))
@@ -50,7 +78,8 @@ export default function PodcastFormPage() {
         },
       }
       if (form.jumlahEpisode !== '') payload.jumlahEpisode = Number(form.jumlahEpisode)
-      await createPodcast(payload)
+      if (editing) await updatePodcast(id, payload)
+      else await createPodcast(payload)
       navigate('/')
     } catch (requestError) {
       setMessage(requestError.message)
@@ -59,12 +88,16 @@ export default function PodcastFormPage() {
     }
   }
 
+  if (loadingExisting) {
+    return <div className="loading-state" role="status">Memuat data podcast...</div>
+  }
+
   return (
     <div className="form-page">
       <Link className="back-link" to="/">← Kembali ke koleksi</Link>
       <div className="form-heading">
-        <p className="eyebrow">KONTEN BARU</p>
-        <h1>Tambahkan podcast</h1>
+        <p className="eyebrow">{editing ? 'PERBARUI KONTEN' : 'KONTEN BARU'}</p>
+        <h1>{editing ? 'Edit podcast' : 'Tambahkan podcast'}</h1>
         <p>Lengkapi informasi podcast. Field bertanda * wajib diisi.</p>
       </div>
 
@@ -124,7 +157,7 @@ export default function PodcastFormPage() {
         <div className="form-actions">
           <Link className="button button-quiet" to="/">Batal</Link>
           <button className="button button-primary" type="submit" disabled={submitting}>
-            {submitting ? 'Menyimpan...' : 'Simpan podcast'}
+            {submitting ? 'Menyimpan...' : editing ? 'Simpan perubahan' : 'Simpan podcast'}
           </button>
         </div>
       </form>

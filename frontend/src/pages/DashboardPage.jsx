@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { getPodcasts } from '../api/client.js'
+import { deletePodcast, getPodcasts } from '../api/client.js'
+import { useAuth } from '../auth/useAuth.js'
+import MicrophoneIcon from '../components/MicrophoneIcon.jsx'
 
 const EMPTY_FILTERS = { kategori: '', judul: '', host: '', bahasa: '' }
 const PAGE_SIZE = 8
 
 export default function DashboardPage() {
+  const { user } = useAuth()
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [appliedFilters, setAppliedFilters] = useState(EMPTY_FILTERS)
   const [page, setPage] = useState(1)
@@ -16,6 +19,7 @@ export default function DashboardPage() {
   const [pagination, setPagination] = useState({ total: 0, totalPages: 0 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [deletingId, setDeletingId] = useState('')
 
   useEffect(() => {
     let active = true
@@ -50,6 +54,20 @@ export default function DashboardPage() {
     setPage(nextPage)
   }
 
+  async function handleDelete(podcast) {
+    if (!window.confirm(`Hapus podcast “${podcast.judul}”? Tindakan ini tidak dapat dibatalkan.`)) return
+    setDeletingId(podcast._id)
+    setError('')
+    try {
+      await deletePodcast(podcast._id)
+      setReload((current) => current + 1)
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setDeletingId('')
+    }
+  }
+
   return (
     <div className="page-stack">
       <section className="hero-panel">
@@ -62,7 +80,7 @@ export default function DashboardPage() {
           <span className="sound-wave wave-one" />
           <span className="sound-wave wave-two" />
           <span className="sound-wave wave-three" />
-          <span className="hero-disc">♫</span>
+          <span className="hero-disc"><MicrophoneIcon /></span>
         </div>
       </section>
 
@@ -123,7 +141,7 @@ export default function DashboardPage() {
         <div className="loading-state" role="status">Memuat koleksi podcast...</div>
       ) : podcasts.length === 0 ? (
         <div className="empty-state">
-          <span className="empty-icon" aria-hidden="true">♫</span>
+          <span className="empty-icon"><MicrophoneIcon /></span>
           <h3>Belum ada podcast di sini</h3>
           <p>Ubah filter pencarian atau tambahkan podcast pertama Anda.</p>
           <Link className="button button-primary" to="/podcasts/new">Tambah podcast</Link>
@@ -133,7 +151,7 @@ export default function DashboardPage() {
           {podcasts.map((podcast) => (
             <article className="podcast-card" key={podcast._id}>
               <div className="podcast-cover">
-                <span aria-hidden="true">♫</span>
+                <MicrophoneIcon />
                 <span className="category-chip">{podcast.kategori?.nama || 'Umum'}</span>
               </div>
               <div className="podcast-card-body">
@@ -141,6 +159,14 @@ export default function DashboardPage() {
                 <h3>{podcast.judul}</h3>
                 <p className="host-name">Dipandu {podcast.host}</p>
                 {podcast.hostDetail?.bio && <p className="host-bio">{podcast.hostDetail.bio}</p>}
+                <div className="podcast-actions">
+                  <Link className="button button-quiet" to={`/podcasts/${podcast._id}/edit`}>Edit</Link>
+                  {user?.role === 'admin' && (
+                    <button className="button button-danger" type="button" disabled={deletingId === podcast._id} onClick={() => handleDelete(podcast)}>
+                      {deletingId === podcast._id ? 'Menghapus...' : 'Hapus'}
+                    </button>
+                  )}
+                </div>
               </div>
             </article>
           ))}

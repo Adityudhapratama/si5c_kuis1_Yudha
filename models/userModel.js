@@ -1,4 +1,4 @@
-const mongoose = require('mongoose');
+const mongoose = require("mongoose");
 
 const profileSchema = new mongoose.Schema(
   {
@@ -10,7 +10,7 @@ const profileSchema = new mongoose.Schema(
       maxlength: 80,
     },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const userSchema = new mongoose.Schema(
@@ -24,9 +24,10 @@ const userSchema = new mongoose.Schema(
       trim: true,
       maxlength: 254,
     },
+    role: { type: String, enum: ["user", "admin"], default: "user" },
     passwordHash: { type: String, required: true, select: false },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
-module.exports = mongoose.model('User', userSchema);
+module.exports = mongoose.model("User", userSchema);
